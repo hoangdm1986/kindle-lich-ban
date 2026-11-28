@@ -1,0 +1,67 @@
+name: Tạo lịch Kindle
+
+on:
+  schedule:
+    # 20:17 UTC = 03:17 giờ Việt Nam, mỗi ngày. (GitHub có thể trễ vài chục phút lúc cao điểm;
+    # Kindle mặc định cập nhật lúc 04:30 và tự thử lại nếu ảnh chưa kịp ra.)
+    - cron: "17 20 * * *"
+  workflow_dispatch: {}   # nút "Run workflow" để chạy thủ công
+  push:
+    branches: [main]      # đẩy code lên là có ảnh ngay, không phải chờ tới 03:17
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Cài thư viện vẽ ảnh
+        run: pip install -r generator/requirements.txt
+
+      - name: Kiểm tra thuật toán âm lịch
+        continue-on-error: true   # lỗi ở đây chỉ báo động, không chặn việc cập nhật lịch hằng ngày
+        run: python -m unittest discover -s tests
+
+      - name: Vẽ ảnh lịch
+        run: python generator/render.py --out site
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
+
+  keepalive:
+    # GitHub tự tắt workflow theo lịch nếu repo không có hoạt động trong 60 ngày.
+    # Bước này gọi API "bật workflow" mỗi ngày để giảm khả năng đó (làm hết sức, không bắt buộc).
+    needs: deploy
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Giữ workflow luôn bật
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/daily.yml/enable"

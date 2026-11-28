@@ -1,0 +1,11 @@
+{
+	"items": [
+		{"name": "Lich Ban",
+			"items": [
+				{"name": "Cap nhat ngay",            "priority": 0, "action": "bin/update.sh"},
+				{"name": "Bat tu dong (hang ngay)",  "priority": 1, "action": "bin/enable.sh"},
+				{"name": "Tat tu dong",              "priority": 2, "action": "bin/disable.sh"}
+			]
+		}
+	]
+}
