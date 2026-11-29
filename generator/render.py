@@ -7,6 +7,7 @@ Tạo ra trong thư mục --out:
   calendar_rot270.png      1264x1680 – xoay 90° cùng chiều kim đồng hồ
   date.txt                 ngày (YYYY-MM-DD, giờ VN) mà ảnh hiển thị – Kindle dùng để biết ảnh đã mới chưa
   meta.json, index.html    thông tin và trang xem trước
+  ipad.html                trang toàn màn hình cho iPad/máy tính bảng (tự làm mới khi có ảnh mới)
 """
 from __future__ import annotations
 
@@ -287,6 +288,56 @@ img{{max-width:100%;height:auto;border:1px solid #bbb}}code{{background:#eee;pad
 <p>Ảnh cho Kindle: <a href="calendar_rot90.png"><code>calendar_rot90.png</code></a> ·
 <a href="calendar_rot270.png"><code>calendar_rot270.png</code></a> ·
 <a href="calendar_landscape.png"><code>calendar_landscape.png</code></a></p>
+<p>Trang toàn màn hình cho iPad: <a href="ipad.html"><code>ipad.html</code></a></p>
+</body></html>
+"""
+
+# Trang toàn màn hình cho iPad mini đời đầu (Safari iOS 9): chỉ dùng cú pháp ES5 và CSS cũ
+# (không dùng let/const/mũi tên/fetch/object-fit). Cứ 10 phút hỏi meta.json (rất nhỏ) và chỉ
+# tải lại ảnh khi máy chủ có ảnh mới. Thêm ?poll=5 vào địa chỉ để thử với chu kỳ 5 giây.
+IPAD_HTML = """<!doctype html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Lịch">
+<meta name="robots" content="noindex,nofollow">
+<title>Lịch để bàn</title>
+<style>
+html,body{margin:0;padding:0;height:100%;background:#fff;overflow:hidden}
+#cal{position:absolute;top:0;left:0;right:0;bottom:0;background:#fff center center no-repeat;background-size:contain}
+</style></head>
+<body><div id="cal"></div>
+<script>
+(function () {
+  var el = document.getElementById("cal");
+  var shown = "";
+  var m = /[?&]poll=(\\d+)/.exec(location.search);
+  var every = (m ? parseInt(m[1], 10) : 600) * 1000;
+
+  function show(stamp) {
+    shown = stamp;
+    el.style.backgroundImage = "url(calendar_landscape.png?v=" + encodeURIComponent(stamp) + ")";
+  }
+
+  function poll() {
+    var xhr = new XMLHttpRequest();
+    xhr.open("GET", "meta.json?t=" + new Date().getTime(), true);
+    xhr.onreadystatechange = function () {
+      if (xhr.readyState !== 4 || xhr.status !== 200) { return; }
+      try {
+        var stamp = JSON.parse(xhr.responseText).generated_at;
+        if (stamp && stamp !== shown) { show(stamp); }
+      } catch (e) { /* giữ nguyên ảnh đang hiển thị */ }
+    };
+    xhr.send(null);
+  }
+
+  poll();
+  setInterval(poll, every);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) { poll(); } });
+})();
+</script>
 </body></html>
 """
 
@@ -311,6 +362,7 @@ def write_outputs(out: Path, img: Image.Image, info: lunar.DayInfo, updated: dat
         INDEX_HTML.format(day=html.escape(day), stamp=html.escape(updated.strftime("%H:%M %d/%m/%Y"))),
         encoding="utf-8",
     )
+    (out / "ipad.html").write_text(IPAD_HTML, encoding="utf-8")
     (out / ".nojekyll").write_text("", encoding="utf-8")
 
 
