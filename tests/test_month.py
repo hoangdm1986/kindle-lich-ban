@@ -52,9 +52,20 @@ class MonthTests(unittest.TestCase):
         img2 = month.render_month(date(2026, 12, 8), None, {}, now, error="Lỗi lịch: test")
         self.assertEqual(img2.size, (month.MW, month.MH))
 
-    def test_six_week_month(self):
-        now = datetime(2026, 8, 1, 12, 0, tzinfo=VN)
-        month.render_month(date(2026, 8, 1), {}, {"week_start": "sun"}, now)  # 6 hàng, không lỗi
+    def test_window_today_in_first_row(self):
+        for ws in ("mon", "sun"):
+            for k in range(14):
+                t = date(2026, 11, 23) + timedelta(days=k)
+                first, last = month.window(t, ws)
+                self.assertLessEqual(first, t)
+                self.assertLess((t - first).days, 7)  # hôm nay nằm trong hàng đầu
+                self.assertEqual((last - first).days, 7 * month.ROWS - 1)
+                self.assertEqual(first.weekday(), 0 if ws == "mon" else 6)
+
+    def test_render_rolling(self):
+        now = datetime(2026, 11, 29, 12, 0, tzinfo=VN)
+        for ws in ("mon", "sun"):
+            month.render_month(date(2026, 11, 29), {}, {"week_start": ws}, now)
 
 
 if __name__ == "__main__":

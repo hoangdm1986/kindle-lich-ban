@@ -382,8 +382,7 @@ def build_month_page(out: Path, target: date, cfg: dict, now: datetime, ics_file
     try:
         import month
 
-        first = target.replace(day=1)
-        last = (first + timedelta(days=40)).replace(day=1) - timedelta(days=1)
+        first, last = month.window(target, cfg.get("week_start", "mon"))
         error = None
         events = None
         try:

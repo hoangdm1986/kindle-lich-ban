@@ -143,24 +143,39 @@ def _fit_text(weight: str, txt: str, max_w: float, size: int, min_size: int):
     return ft, txt.rstrip() + "…"
 
 
-def _month_weeks(year: int, month: int, week_start: str):
-    cal = calendar.Calendar(firstweekday=0 if week_start == "mon" else 6)
-    return cal.monthdatescalendar(year, month)
+ROWS = 6
+
+
+def window(target: date, week_start: str = "mon") -> tuple[date, date]:
+    """Khoảng ngày hiển thị: từ đầu tuần có hôm nay, kéo dài ROWS tuần (hôm nay luôn ở hàng trên cùng)."""
+    back = target.weekday() if week_start == "mon" else (target.weekday() + 1) % 7
+    first = target - timedelta(days=back)
+    return first, first + timedelta(days=7 * ROWS - 1)
+
+
+def _weeks(target: date, week_start: str):
+    first, _ = window(target, week_start)
+    return [[first + timedelta(days=7 * r + c) for c in range(7)] for r in range(ROWS)]
 
 
 def render_month(target: date, events: dict[date, list[Item]] | None, cfg: dict, now: datetime,
                  error: str | None = None) -> Image.Image:
     week_start = cfg.get("week_start", "mon")
-    weeks = _month_weeks(target.year, target.month, week_start)
+    weeks = _weeks(target, week_start)
+    last_day = weeks[-1][-1]
     img = Image.new("RGB", (MW, MH), BG)
     d = ImageDraw.Draw(img)
     f = R.font
 
     # Tiêu đề
     pad = 36
-    R.put(d, (pad, 92), f"Tháng {target.month}", f("Bold", 72), TEXT)
-    mw = f("Bold", 72).getlength(R.nfc(f"Tháng {target.month}"))
+    title = f"Tháng {target.month}"
+    R.put(d, (pad, 92), title, f("Bold", 72), TEXT)
+    mw = f("Bold", 72).getlength(R.nfc(title))
     R.put(d, (pad + mw + 22, 92), str(target.year), f("Light", 72), RED)
+    if (last_day.year, last_day.month) != (target.year, target.month):
+        R.put(d, (pad + mw + 22 + f("Light", 72).getlength(str(target.year)) + 22, 92),
+              f"→ T{last_day.month}/{last_day.year}", f("Regular", 34), GRAY)
     li = lunar.solar_to_lunar(target)
     R.put(d, (MW - pad, 52), f"Âm lịch: tháng {li.month_label} năm {lunar.can_chi_year(li.year)}",
           f("Regular", 26), GRAY, anchor="rs")
@@ -190,26 +205,31 @@ def render_month(target: date, events: dict[date, list[Item]] | None, cfg: dict,
             x0 = pad + col_w * c
             if c:
                 d.line([(x0, y0), (x0, y0 + row_h)], fill=GRID, width=2)
-            in_month = day.month == target.month
+            in_month = day >= target  # ngày đã qua (trong tuần hiện tại) hiển thị mờ
             is_today = day == target
+            if day.month % 2 != target.month % 2:  # tô nhẹ các tháng xen kẽ cho dễ phân biệt
+                d.rectangle([x0 + 2, y0 + 2, x0 + col_w - 1, y0 + row_h - 1], fill=(246, 246, 249))
             info = lunar.day_info(day, cfg.get("custom_events"))
             lun = info.lunar
 
             # số ngày (góc phải trên)
             num = str(day.day)
             nf = f("Bold" if in_month else "Regular", 34)
+            if day.day == 1:  # mùng 1 dương lịch: ghi thêm tên tháng nhỏ bên trái số ngày
+                R.put(d, (x0 + col_w - 34 - nf.getlength(num) / 2 - 8, y0 + 42), f"thg {day.month}",
+                      f("Bold", 22), TEXT if in_month else GRAY, anchor="rs")
             cx, cy = x0 + col_w - 34, y0 + 30
             if is_today:
                 d.ellipse([cx - 25, cy - 25, cx + 25, cy + 25], fill=RED)
                 R.put(d, (cx, cy + 12), num, nf, (255, 255, 255), anchor="ms")
             else:
                 col = TEXT if in_month else LIGHT_GRAY
-                if in_month and day.weekday() == 6:
+                if in_month and day.weekday() == 6:  # Chủ nhật
                     col = RED
                 R.put(d, (cx, cy + 12), num, nf, col, anchor="ms")
 
             # âm lịch (góc trái trên): mùng 1 ghi cả tháng
-            lt = f"{lun.day}/{lun.month_label}" if lun.day == 1 or day.day == 1 else str(lun.day)
+            lt = f"{lun.day}/{lun.month_label}" if lun.day == 1 else str(lun.day)
             lcol = RED if lun.day in (1, 15) else (GRAY if in_month else LIGHT_GRAY)
             R.put(d, (x0 + 12, y0 + 40), lt, f("Medium" if lun.day in (1, 15) else "Regular", 22), lcol)
 
