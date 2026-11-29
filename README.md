@@ -5,7 +5,7 @@ và đăng lên GitHub Pages. Kindle tự thức dậy lúc 04:30 giờ Việt N
 Không cần laptop hay máy tính nào bật thường trực, và không tốn tiền.
 
 ```
-GitHub Actions (03:17 hằng ngày) ─▶ vẽ ảnh ─▶ GitHub Pages ─▶ Kindle (04:30) tải ảnh ─▶ màn hình chờ
+GitHub Actions (00:23, 02:23, 03:53 hằng ngày) ─▶ vẽ ảnh ─▶ GitHub Pages ─▶ Kindle (04:30) tải ảnh ─▶ màn hình chờ
 ```
 
 > **Lưu ý quan trọng:** phần chạy trên Kindle được viết theo cách `onlinescreensaver` và `kindle-dash` hoạt động và đã được
@@ -29,7 +29,7 @@ GitHub Actions (03:17 hằng ngày) ─▶ vẽ ảnh ─▶ GitHub Pages ─▶
 4. Vào tab **Actions → "Tạo lịch Kindle" → Run workflow** (lần push đầu thường chạy trước khi bật Pages nên có thể báo lỗi, chạy lại là được).
 5. Sau khoảng 1 phút mở `https://TEN_GITHUB.github.io/kindle-lich-ban/` sẽ thấy ảnh lịch hôm nay.
 
-Từ đó workflow tự chạy mỗi ngày lúc 03:17 giờ VN. Nếu sau hơn hai tháng không ai đụng tới repo mà lịch ngừng cập nhật,
+Từ đó workflow tự chạy mỗi ngày ba lần (00:23, 02:23, 03:53 giờ VN; GitHub đôi khi trễ hoặc bỏ lỡ một lần nên có dự phòng). Nếu sau hơn hai tháng không ai đụng tới repo mà lịch ngừng cập nhật,
 vào tab Actions bấm **Enable workflow** (GitHub tự tắt workflow theo lịch của repo công khai không hoạt động 60 ngày;
 workflow này có bước hỗ trợ giữ nó luôn bật nhưng không đảm bảo).
 
@@ -56,6 +56,33 @@ workflow này có bước hỗ trợ giữ nó luôn bật nhưng không đảm 
 Để pin bền: Kindle chỉ bật Wi-Fi khoảng nửa phút mỗi ngày, còn lại ngủ. Khuyến nghị để Kindle ở chế độ chờ, không cắm
 USB vào máy tính (cắm dữ liệu thì máy không ngủ được), và không để máy tự tải firmware mới (xem hướng dẫn chặn OTA của
 bản jailbreak bạn đang dùng, vì cập nhật firmware có thể làm mất jailbreak).
+
+## Dùng iPad cũ làm lịch để bàn (tùy chọn)
+
+Trang `https://TEN_GITHUB.github.io/kindle-lich-ban/ipad.html` hiển thị ảnh lịch toàn màn hình, vừa khít iPad 4:3, tự kiểm tra
+ảnh mới mỗi 10 phút. Viết bằng cú pháp cũ để chạy được trên Safari iOS 9 (iPad mini đời 1).
+
+1. Mở địa chỉ trên bằng Safari. Nếu Safari báo lỗi chứng chỉ thì máy quá cũ để mở GitHub Pages, hãy dừng ở đây.
+2. Bấm nút Chia sẻ → **Thêm vào Màn hình chính**, rồi mở từ biểu tượng mới để chạy toàn màn hình (không có thanh địa chỉ).
+3. **Cài đặt → Cài đặt chung → Tự động khóa → Không bao giờ**, và cắm sạc liên tục.
+4. Tùy chọn: **Cài đặt chung → Trợ năng → Truy cập được hướng dẫn** để khóa máy ở trang lịch, và hạ độ sáng màn hình xuống thấp.
+
+## Lịch tháng từ iCloud cho iPad (tùy chọn)
+
+Hiển thị lịch tháng (kiểu ứng dụng Lịch của macOS) kèm sự kiện từ một lịch iCloud, âm lịch và ngày lễ. iPad chỉ mở một trang web
+nên không cần đăng nhập iCloud (hợp với iOS cũ).
+
+1. Trên Mac, Lịch → rê chuột vào tên lịch → biểu tượng chia sẻ → bật **Lịch công khai** → sao chép liên kết `webcal://...`.
+   Nên dùng một lịch riêng chỉ chứa sự kiện không nhạy cảm. Chỉ có sự kiện, **không có mục Nhắc nhở**.
+2. Dán liên kết vào `config.json` ở mục `ics_url` (và đổi `month_path` nếu muốn), rồi `git push`. Workflow chạy ngay.
+3. Mở `https://TEN_GITHUB.github.io/kindle-lich-ban/lich-thang/` trên iPad, rồi làm như phần iPad ở trên.
+
+Trang tự cập nhật theo lịch chạy của workflow (khoảng mỗi 3 giờ và 3 lần quanh nửa đêm); iPad kiểm tra ảnh mới mỗi 10 phút.
+Muốn đổi tuần bắt đầu từ Chủ nhật: thêm `"week_start": "sun"` vào `config.json`.
+
+**Riêng tư:** repo và trang đều công khai, nên liên kết lịch trong `config.json` và toàn bộ sự kiện hiển thị ai cũng xem được.
+Chỉ dùng cho lịch không có thông tin nhạy cảm. Muốn kín hơn, đặt liên kết vào GitHub Secrets tên `ICS_URL` (và `PAGE_TOKEN` là một chuỗi ngẫu nhiên
+làm tên thư mục): hai biến này, nếu có, được ưu tiên hơn `config.json`. Nếu liên kết bị lộ, tắt rồi bật lại Lịch công khai để iCloud cấp liên kết mới.
 
 ## Tùy chỉnh
 

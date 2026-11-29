@@ -366,6 +366,39 @@ def write_outputs(out: Path, img: Image.Image, info: lunar.DayInfo, updated: dat
     (out / ".nojekyll").write_text("", encoding="utf-8")
 
 
+def build_month_page(out: Path, target: date, cfg: dict, now: datetime, ics_file: str | None) -> None:
+    """Lịch tháng cho iPad lấy từ lịch iCloud công khai. Chỉ chạy khi có ICS_URL (hoặc --ics-file) và
+    PAGE_TOKEN (cả hai đặt trong GitHub Secrets). Trang nằm ở thư mục tên PAGE_TOKEN để khó đoán địa chỉ.
+    Lỗi ở đây không bao giờ làm hỏng phần lịch ngày cho Kindle."""
+    import os
+
+    url = (os.environ.get("ICS_URL") or cfg.get("ics_url") or "").strip()
+    token = (os.environ.get("PAGE_TOKEN") or cfg.get("month_path") or "lich-thang").strip()
+    if not (url or ics_file):
+        return
+    if not token.replace("-", "").replace("_", "").isalnum():
+        print("::warning::month_path/PAGE_TOKEN chỉ được gồm chữ, số, - và _: bỏ qua lịch tháng iPad")
+        return
+    try:
+        import month
+
+        first = target.replace(day=1)
+        last = (first + timedelta(days=40)).replace(day=1) - timedelta(days=1)
+        error = None
+        events = None
+        try:
+            text = Path(ics_file).read_text(encoding="utf-8") if ics_file else month.fetch_ics(url)
+            events = month.parse_events(text, first, last)
+        except Exception as exc:  # noqa: BLE001
+            error = f"Lỗi lịch: {str(exc)[:60]}"
+            print(f"::warning::Lịch tháng iPad: {str(exc)[:120]}")  # không in địa chỉ lịch
+        img = month.render_month(target, events, cfg, now, error)
+        month.write_month(out / token, img, now, error is None)
+        print(f"Đã vẽ lịch tháng iPad ({sum(len(v) for v in (events or {}).values())} sự kiện)")
+    except Exception as exc:  # noqa: BLE001
+        print(f"::warning::Không vẽ được lịch tháng iPad: {type(exc).__name__}")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", default="site", help="thư mục xuất (mặc định: site)")
@@ -374,6 +407,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--now", help="ép thời điểm 'cập nhật' (ISO 8601, giờ VN) – dùng khi thử")
     ap.add_argument("--weather-json", help="đọc dự báo từ file JSON kiểu Open-Meteo thay vì gọi mạng (để thử)")
     ap.add_argument("--no-weather", action="store_true", help="không lấy thời tiết")
+    ap.add_argument("--ics-file", help="đọc lịch tháng từ file .ics trên đĩa (để thử) thay vì tải từ ICS_URL")
     args = ap.parse_args(argv)
 
     cfg = json.loads(Path(args.config).read_text(encoding="utf-8"))
@@ -394,6 +428,8 @@ def main(argv: list[str] | None = None) -> int:
     info = lunar.day_info(target, cfg.get("custom_events"))
     img = render(info, forecast, cfg.get("city", "Hà Nội"), now)
     write_outputs(Path(args.out), img, info, now, forecast is not None)
+
+    build_month_page(Path(args.out), target, cfg, now, args.ics_file)
 
     lun = info.lunar
     print(f"{info.weekday} {target:%d/%m/%Y} = {lun.day}/{lun.month_label}/{lun.year} âm lịch; "

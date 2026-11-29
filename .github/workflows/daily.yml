@@ -8,6 +8,8 @@ on:
     - cron: "23 17 * * *"
     - cron: "23 19 * * *"
     - cron: "53 20 * * *"
+    # Thêm lần chạy mỗi 3 giờ để sự kiện mới thêm vào lịch iCloud hiện lên iPad trong vòng vài giờ
+    - cron: "41 */3 * * *"
   workflow_dispatch: {}   # nút "Run workflow" để chạy thủ công
   push:
     branches: [main]      # đẩy code lên là có ảnh ngay, không phải chờ tới lần chạy theo lịch
