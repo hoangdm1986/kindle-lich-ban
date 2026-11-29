@@ -3,3 +3,4 @@ __pycache__/
 site/
 *.log
 last_date
+.DS_Store
