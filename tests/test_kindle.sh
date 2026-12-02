@@ -40,6 +40,8 @@ EOF
 cat > "$T/bin/eips" <<EOF
 #!/bin/sh
 echo "\$*" >> "$T/eips.log"
+for last in "\$@"; do :; done
+cp "\$last" "$T/eips.last" 2>/dev/null
 EOF
 cat > "$T/bin/lipc-wait-event" <<EOF
 #!/bin/sh
@@ -95,6 +97,14 @@ check "đã gọi eips -f -g để vẽ lại"           "grep -q -- '-f -g $T/s
 check "Wi-Fi: bật rồi tắt"                    "grep -q 'wirelessEnable 1' '$T/lipc.log' && grep -q 'wirelessEnable 0' '$T/lipc.log'"
 check "không để lại file tạm"                 "[ -z \"\$(ls '$T/tmp')\" ]"
 check "không còn file .new"                   "[ ! -e '$T/ss/bg_ss00.png.new' ]"
+
+echo "== update.sh: REDRAW_FLIP=1 vẽ lại bằng ảnh xoay ngược"
+rm -f "$T/eips.log" "$T/eips.last" "$T/ext/last_date"
+REDRAW_FLIP=1 run_update "$NOW"; rc=$?
+check "mã thoát 0"                                 "[ $rc -eq 0 ]"
+check "screensaver vẫn là calendar_rot90.png"      "cmp -s '$T/ss/bg_ss00.png' '$T/site/calendar_rot90.png'"
+check "eips vẽ ảnh calendar_rot270.png"           "cmp -s '$T/eips.last' '$T/site/calendar_rot270.png'"
+check "không để lại file tạm"                      "[ -z \"\$(ls '$T/tmp')\" ]"
 
 echo "== update.sh: chạy lại khi ảnh đã mới"
 rm -f "$T/eips.log"; : > "$T/http.log"

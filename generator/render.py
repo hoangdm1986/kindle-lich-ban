@@ -342,11 +342,35 @@ html,body{margin:0;padding:0;height:100%;background:#fff;overflow:hidden}
 """
 
 
-def write_outputs(out: Path, img: Image.Image, info: lunar.DayInfo, updated: datetime, weather_ok: bool) -> None:
+def previous_forecast(cfg: dict, today: date):
+    """Dự báo đã lưu từ lần chạy trước (file weather.json trên GitHub Pages), hoặc None nếu không có."""
+    import os
+
+    url = cfg.get("weather_cache_url")
+    if not url:
+        repo = os.environ.get("GITHUB_REPOSITORY", "")
+        if "/" not in repo:
+            return None
+        owner, name = repo.split("/", 1)
+        url = f"https://{owner.lower()}.github.io/{name}/weather.json"
+    try:
+        return wx.load_previous(url, today)
+    except Exception as exc:  # noqa: BLE001
+        print(f"::warning::Không có dự báo đã lưu để dùng tạm: {exc}")
+        return None
+
+
+def write_outputs(out: Path, img: Image.Image, info: lunar.DayInfo, updated: datetime, weather_ok: bool,
+                  forecast=None, flip: bool = False) -> None:
     out.mkdir(parents=True, exist_ok=True)
     save_png(img, out / "calendar_landscape.png")
-    save_png(img.rotate(90, expand=True), out / "calendar_rot90.png")
-    save_png(img.rotate(270, expand=True), out / "calendar_rot270.png")
+    # flip: xoay thêm 180° cho ảnh Kindle (hai file rot90/rot270 đổi chỗ cho nhau); trang iPad không bị ảnh hưởng
+    a, b = (270, 90) if flip else (90, 270)
+    save_png(img.rotate(a, expand=True), out / "calendar_rot90.png")
+    save_png(img.rotate(b, expand=True), out / "calendar_rot270.png")
+    if forecast:
+        (out / "weather.json").write_text(json.dumps(wx.to_json(forecast), ensure_ascii=False) + "\n",
+                                          encoding="utf-8")
     day = info.solar.isoformat()
     (out / "date.txt").write_text(day + "\n", encoding="utf-8")
     lun = info.lunar
@@ -414,6 +438,7 @@ def main(argv: list[str] | None = None) -> int:
     target = date.fromisoformat(args.date) if args.date else now.date()
 
     forecast = None
+    stale = False
     if not args.no_weather:
         try:
             if args.weather_json:
@@ -423,10 +448,15 @@ def main(argv: list[str] | None = None) -> int:
                                              int(cfg.get("forecast_days", 4)))
         except Exception as exc:  # noqa: BLE001 – lịch vẫn phải ra dù thiếu thời tiết
             print(f"::warning::Không lấy được thời tiết: {exc}")
+            forecast = previous_forecast(cfg, target)
+            stale = forecast is not None
 
     info = lunar.day_info(target, cfg.get("custom_events"))
     img = render(info, forecast, cfg.get("city", "Hà Nội"), now)
-    write_outputs(Path(args.out), img, info, now, forecast is not None)
+    write_outputs(Path(args.out), img, info, now, forecast is not None, forecast=forecast,
+                  flip=bool(cfg.get("kindle_flip", False)))
+    if stale:
+        print("::warning::Đang dùng dự báo thời tiết đã lưu từ lần chạy trước")
 
     build_month_page(Path(args.out), target, cfg, now, args.ics_file)
 

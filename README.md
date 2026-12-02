@@ -84,6 +84,11 @@ Muốn đổi tuần bắt đầu từ Chủ nhật: thêm `"week_start": "sun"`
 Chỉ dùng cho lịch không có thông tin nhạy cảm. Muốn kín hơn, đặt liên kết vào GitHub Secrets tên `ICS_URL` (và `PAGE_TOKEN` là một chuỗi ngẫu nhiên
 làm tên thư mục): hai biến này, nếu có, được ưu tiên hơn `config.json`. Nếu liên kết bị lộ, tắt rồi bật lại Lịch công khai để iCloud cấp liên kết mới.
 
+## Ảnh Kindle bị lộn ngược / thời tiết
+
+- `config.json` → `"kindle_flip": true` xoay thêm 180° các ảnh cho Kindle (hai file `calendar_rot90.png` và `calendar_rot270.png` đổi chỗ cho nhau). Trang iPad không bị ảnh hưởng.
+- Thời tiết: gọi Open-Meteo, thử lại 5 lần có chờ lâu dần. Nếu vẫn lỗi, dùng tạm bản dự báo đã lưu ở lần chạy trước (`weather.json` trên Pages) miễn là còn ngày hôm nay.
+
 ## Tùy chỉnh
 
 | Muốn đổi | Sửa ở đâu |

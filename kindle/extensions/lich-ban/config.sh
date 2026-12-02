@@ -14,6 +14,10 @@
 #   landscape  ảnh ngang nguyên bản 1680x1264 (chỉ dùng nếu hai cái trên đều sai)
 : "${ORIENTATION:=rot90}"
 
+# Nếu sau khi cập nhật ban ngày, màn hình chờ hiện LỘN NGƯỢC 180° (so với lúc máy tự bật màn hình chờ),
+# đặt 1: lúc vẽ lại ngay tại chỗ, script dùng ảnh xoay ngược lại (rot90 <-> rot270). Mặc định 0 = không đổi.
+: "${REDRAW_FLIP:=0}"
+
 # Giờ cập nhật mỗi ngày theo GIỜ VIỆT NAM (máy chủ tạo ảnh mới lúc ~03:17).
 : "${UPDATE_HOUR:=4}"
 : "${UPDATE_MINUTE:=30}"

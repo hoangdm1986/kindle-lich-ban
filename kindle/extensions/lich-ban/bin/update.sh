@@ -23,7 +23,8 @@ esac
 
 DATE_TMP="$TMP_DIR/lich-ban.date.$$"
 IMG_TMP="$TMP_DIR/lich-ban.img.$$"
-cleanup() { rm -f "$DATE_TMP" "$IMG_TMP"; }
+FLIP_TMP="$TMP_DIR/lich-ban.flip.$$"
+cleanup() { rm -f "$DATE_TMP" "$IMG_TMP" "$FLIP_TMP"; }
 trap cleanup EXIT
 
 # 1) Bật Wi-Fi nếu đang tắt
@@ -71,7 +72,19 @@ else
 					[ "$n" -gt 1 ] && log "CẢNH BÁO: thư mục screensaver có $n ảnh .png; nên chỉ để một ảnh"
 					# Đang ở màn hình chờ thì vẽ lại ngay
 					if have lipc-get-prop && have eips && lipc-get-prop com.lab126.powerd status 2>/dev/null | grep -q "Screen Saver"; then
-						eips -f -g "$target"
+						draw="$target"
+						# eips vẽ thẳng lên bộ đệm màn hình nên có thể lệch 180° so với ảnh chờ do hệ thống vẽ;
+						# REDRAW_FLIP=1 dùng ảnh xoay ngược (rot90 <-> rot270) cho riêng lần vẽ lại này.
+						if [ "$REDRAW_FLIP" = "1" ]; then
+							case "$ORIENTATION" in rot90) other=rot270 ;; rot270) other=rot90 ;; *) other="" ;; esac
+							if [ -n "$other" ] && http_get "$BASE/calendar_$other.png" "$FLIP_TMP" && valid_png "$FLIP_TMP"; then
+								draw="$FLIP_TMP"
+								log "Vẽ lại bằng ảnh $other (REDRAW_FLIP=1)"
+							else
+								log "Không lấy được ảnh ${other:-khác} để vẽ lại ngược, dùng ảnh thường"
+							fi
+						fi
+						eips -f -g "$draw"
 						log "Đã vẽ lại màn hình chờ"
 					fi
 				else

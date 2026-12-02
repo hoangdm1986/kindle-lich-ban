@@ -100,7 +100,8 @@ def parse_forecast(payload: dict) -> list[DayForecast]:
 
 
 def fetch_forecast(lat: float, lon: float, tz: str = "Asia/Bangkok", days: int = 4,
-                   retries: int = 3, timeout: int = 20) -> list[DayForecast]:
+                   retries: int = 5, timeout: int = 20) -> list[DayForecast]:
+    """Gọi Open-Meteo, thử lại có chờ lâu dần (máy chủ GitHub dùng chung địa chỉ IP nên thỉnh thoảng bị giới hạn 429)."""
     url = build_url(lat, lon, tz, days)
     req = urllib.request.Request(url, headers={"User-Agent": "kindle-lich-ban/1.0"})
     last: Exception | None = None
@@ -111,5 +112,31 @@ def fetch_forecast(lat: float, lon: float, tz: str = "Asia/Bangkok", days: int =
         except (urllib.error.URLError, TimeoutError, ValueError, KeyError, OSError) as exc:
             last = exc
             if attempt < retries:
-                time.sleep(2 * attempt)
+                wait = 4 * 2 ** (attempt - 1)  # 4, 8, 16, 32 giây
+                retry_after = getattr(getattr(exc, "headers", None), "get", lambda *_: None)("Retry-After")
+                if retry_after and str(retry_after).isdigit():
+                    wait = min(max(wait, int(retry_after)), 60)
+                time.sleep(wait)
     raise RuntimeError(f"Không lấy được thời tiết sau {retries} lần thử: {last}")
+
+
+# --- Lưu bản dự báo gần nhất để dùng tạm khi lần gọi sau thất bại -------------------------------------------
+def to_json(forecast: list[DayForecast]) -> dict:
+    return {"days": [{"day": f.day.isoformat(), "code": f.code, "tmax": f.tmax, "tmin": f.tmin,
+                      "rain_prob": f.rain_prob} for f in forecast]}
+
+
+def from_json(payload: dict, today: date) -> list[DayForecast]:
+    """Đọc lại bản đã lưu, bỏ các ngày đã qua. Ném ValueError nếu không còn ngày nào từ hôm nay trở đi."""
+    out = [DayForecast(day=date.fromisoformat(d["day"]), code=int(d["code"]), tmax=int(d["tmax"]),
+                       tmin=int(d["tmin"]), rain_prob=d.get("rain_prob")) for d in payload["days"]]
+    out = [f for f in out if f.day >= today]
+    if not out or out[0].day != today:
+        raise ValueError("bản dự báo đã lưu không có ngày hôm nay")
+    return out
+
+
+def load_previous(url: str, today: date, timeout: int = 20) -> list[DayForecast]:
+    req = urllib.request.Request(url, headers={"User-Agent": "kindle-lich-ban/1.0"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return from_json(json.load(resp), today)

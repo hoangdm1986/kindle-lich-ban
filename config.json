@@ -7,5 +7,6 @@
   "custom_events": [],
   "ics_url": "webcal://p150-caldav.icloud.com/published/2/MTM3NTAyOTAxNTEzNzUwMiXaWQt7Iddwrfq6RKOKdKN0QKtDth-xnIu7fz23rD7k",
   "month_path": "lich-thang",
-  "week_start": "mon"
+  "week_start": "mon",
+  "kindle_flip": true
 }
